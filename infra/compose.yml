@@ -16,7 +16,7 @@ services:
       retries: 10
       start_period: 10s
     networks:
-      - proxy
+      - ca-internal
 
   traefik:
     image: traefik:v3
@@ -36,9 +36,11 @@ services:
       - step-ca-data:/etc/step-ca:ro
       - traefik-acme:/etc/traefik/acme
     networks:
-      proxy:
+      proxy: {}
+      ca-internal:
         aliases:
           - registry.local
+          - miniserve.local
 
   ca-server:
     image: nginx:alpine
@@ -51,6 +53,7 @@ services:
       - ./ca-server/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./ca-server/index.html:/srv/ca/index.html:ro
       - ./ca-server/install-ca.sh:/srv/ca/install-ca.sh:ro
+      - ./ca-server/40-copy-ca-cert.sh:/docker-entrypoint.d/40-copy-ca-cert.sh:ro
       - step-ca-data:/etc/step-ca:ro
     networks:
       - proxy
@@ -59,6 +62,9 @@ networks:
   proxy:
     name: proxy
     driver: bridge
+  ca-internal:
+    driver: bridge
+    internal: true
 
 volumes:
   step-ca-data:

@@ -1,0 +1,15 @@
+http:
+  routers:
+    miniserve:
+      rule: "Host(`miniserve.local`)"
+      entryPoints:
+        - websecure
+      service: miniserve-service
+      tls:
+        certResolver: stepca
+
+  services:
+    miniserve-service:
+      loadBalancer:
+        servers:
+          - url: "http://miniserve:8080"

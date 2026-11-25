@@ -1,0 +1,15 @@
+services:
+  miniserve:
+    image: svenstaro/miniserve:latest
+    container_name: miniserve
+    restart: unless-stopped
+    command:
+      - "/data"
+    volumes:
+      - ./data:/data:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
