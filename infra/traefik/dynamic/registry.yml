@@ -5,7 +5,8 @@ http:
       entryPoints:
         - websecure
       service: registry-service
-      tls: {}
+      tls:
+        certResolver: stepca
 
   services:
     registry-service:

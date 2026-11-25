@@ -1,26 +1,57 @@
 services:
+  step-ca:
+    image: smallstep/step-ca:latest
+    container_name: step-ca
+    restart: unless-stopped
+    environment:
+      DOCKER_STEPCA_INIT_NAME: "Internal Root CA"
+      DOCKER_STEPCA_INIT_DNS_NAMES: "step-ca,localhost"
+      DOCKER_STEPCA_INIT_ACME: "true"
+    volumes:
+      - step-ca-data:/home/step
+    healthcheck:
+      test: ["CMD", "step", "ca", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - proxy
+
   traefik:
     image: traefik:v3
     container_name: traefik
     restart: unless-stopped
+    depends_on:
+      step-ca:
+        condition: service_healthy
+    environment:
+      LEGO_CA_CERTIFICATES: /etc/step-ca/certs/root_ca.crt
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
-      - ./certs/server:/etc/traefik/certs:ro
+      - step-ca-data:/etc/step-ca:ro
+      - traefik-acme:/etc/traefik/acme
     networks:
-      - proxy
+      proxy:
+        aliases:
+          - registry.local
 
   ca-server:
     image: nginx:alpine
     container_name: ca-server
     restart: unless-stopped
+    depends_on:
+      step-ca:
+        condition: service_healthy
     volumes:
       - ./ca-server/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./ca-server/index.html:/srv/ca/index.html:ro
       - ./ca-server/install-ca.sh:/srv/ca/install-ca.sh:ro
-      - ./certs/ca/ca.crt:/srv/ca/ca.crt:ro
+      - step-ca-data:/etc/step-ca:ro
     networks:
       - proxy
 
@@ -28,3 +59,7 @@ networks:
   proxy:
     name: proxy
     driver: bridge
+
+volumes:
+  step-ca-data:
+  traefik-acme:
