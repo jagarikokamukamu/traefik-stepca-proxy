@@ -1,0 +1,16 @@
+# Generated TLS certificates and private keys
+infra/certs/ca/
+infra/certs/server/
+
+# Environment files
+.env
+.env.*
+
+# Logs
+*.log
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

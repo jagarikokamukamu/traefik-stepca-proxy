@@ -1,0 +1,18 @@
+services:
+  registry:
+    image: registry:2
+    container_name: registry
+    restart: unless-stopped
+    environment:
+      REGISTRY_HTTP_RELATIVEURLS: "true"
+    volumes:
+      - registry-data:/var/lib/registry
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  registry-data:

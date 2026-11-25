@@ -1,0 +1,14 @@
+http:
+  routers:
+    registry:
+      rule: "Host(`registry.local`)"
+      entryPoints:
+        - websecure
+      service: registry-service
+      tls: {}
+
+  services:
+    registry-service:
+      loadBalancer:
+        servers:
+          - url: "http://registry:5000"

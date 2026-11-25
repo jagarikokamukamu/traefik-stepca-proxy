@@ -1,0 +1,13 @@
+http:
+  routers:
+    ca-server:
+      rule: "Host(`ca.local`) || Path(`/ca.crt`) || Path(`/install-ca.sh`)"
+      entryPoints:
+        - web
+      service: ca-service
+
+  services:
+    ca-service:
+      loadBalancer:
+        servers:
+          - url: "http://ca-server:80"
