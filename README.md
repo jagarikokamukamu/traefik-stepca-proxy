@@ -1,0 +1,149 @@
+# Traefik + step-ca 内部リバースプロキシ構成
+
+Traefik v3 と Smallstep `step-ca`（ACME）による、内部向け HTTPS リバースプロキシおよびプライベート CA 配布の構成です。
+
+## 構成
+
+### 基盤（`infra/`）
+
+| サービス    | 役割                                                               | 所属ネットワーク                  |
+| ----------- | ------------------------------------------------------------------ | --------------------------------- |
+| `step-ca`   | 内部ルート CA・ACME サーバー                                       | `ca-internal`          |
+| `traefik`   | リバースプロキシ（`:80` / `:443`）・ACME による証明書自動発行/更新 | `proxy`, `ca-internal`            |
+| `ca-server` | `ca.crt` と `install-ca.sh` の HTTP 配信                           | `proxy`                           |
+
+### サービスの追加例
+
+このリポジトリには、基盤へサービスを追加する例として以下の 2 つを含めています。不要であれば起動せずにそのままにしておくか削除できます。
+
+| ディレクトリ | ホスト名                  | 内容                                                  |
+| ------------ | ------------------------- | ----------------------------------------------------- |
+| `registry/`  | `https://registry.local`  | コンテナレジストリ（`registry:2`）の追加例            |
+| `miniserve/` | `https://miniserve.local` | 静的ファイルサーバー（`svenstaro/miniserve`）の追加例 |
+
+## 起動・停止
+
+最初に基盤（`infra/compose.yml`）を起動して共有ネットワーク `proxy` と `step-ca` を立ち上げます。
+
+```bash
+# 基盤の起動
+docker compose -f infra/compose.yml up -d
+
+# サービスの起動（追加例を使う場合）
+docker compose -f registry/compose.yml up -d
+docker compose -f miniserve/compose.yml up -d
+```
+
+停止する場合は、先に各サービスを止めてから基盤を停止します。
+
+```bash
+docker compose -f miniserve/compose.yml down
+docker compose -f registry/compose.yml down
+docker compose -f infra/compose.yml down
+```
+
+## ルート CA 証明書（`ca.crt`）のダウンロード
+
+`ca-server` は HTTP（ポート 80）で以下のパスを配信しています。
+
+- 一覧ページ: `http://ca.local/`
+- ルート証明書: `http://ca.local/ca.crt`
+- インストールスクリプト: `http://ca.local/install-ca.sh`
+
+`ca.local` がまだ名前解決できない端末からは、サーバーの IP アドレスで直接取得できます。
+
+```bash
+# ca.local が解決できる場合
+curl -fsSLO http://ca.local/ca.crt
+
+# IP アドレスで取得する場合
+curl -fsSLO http://<サーバーIP>/ca.crt
+```
+
+### Windows への登録例
+
+ダウンロードした `ca.crt` を開いて「信頼されたルート証明機関」へインポートするか、管理者権限の PowerShell で以下を実行します。
+
+```powershell
+certutil -addstore -f Root ca.crt
+```
+
+## `install-ca.sh` による Linux への CA 登録
+
+`install-ca.sh` は `ca.crt` をダウンロードし、OS に応じて以下の信頼ストアへ登録します。
+
+- RHEL / Fedora / CentOS / Podman machine 系: `/etc/pki/ca-trust/source/anchors/` + `update-ca-trust extract`
+- Debian / Ubuntu / Alpine 系: `/usr/local/share/ca-certificates/` + `update-ca-certificates`
+
+### 実行例
+
+```sh
+# ca.local が名前解決できる場合
+curl -fsSL http://ca.local/install-ca.sh | sh
+
+# IP アドレスや別ホスト名で取得する場合
+curl -fsSL http://<サーバーIP>/install-ca.sh | CA_URL=http://<サーバーIP>/ca.crt sh
+```
+
+### 指定できる環境変数
+
+| 変数名    | デフォルト値             | 説明                           |
+| --------- | ------------------------ | ------------------------------ |
+| `CA_URL`  | `http://ca.local/ca.crt` | `ca.crt` の取得先 URL          |
+| `CA_NAME` | `local-dev-ca.crt`       | 信頼ストアに配置するファイル名 |
+
+> コンテナレジストリ（`registry.local` 等）への `docker push` / `podman push` に利用する場合、CA 登録後に Docker デーモンまたは Podman machine の再起動が必要になることがあります。
+
+## 新しいサービスの追加手順
+
+例として `app.local`（コンテナ内ポート `8080`）を追加する手順です。具体的な記述例は `registry/`・`miniserve/` および `infra/traefik/dynamic/registry.yml`・`infra/traefik/dynamic/miniserve.yml` を参照してください。
+
+### 1. サービス用の `compose.yml` を作成する
+
+`<service>/compose.yml` を作成し、外部ネットワーク `proxy` に接続します。
+
+```yaml
+services:
+  app:
+    image: <image>
+    container_name: app
+    restart: unless-stopped
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+```
+
+### 2. Traefik のルーティング定義を追加する
+
+`infra/traefik/dynamic/app.yml` を作成します。
+
+```yaml
+http:
+  routers:
+    app:
+      rule: "Host(`app.local`)"
+      entryPoints:
+        - websecure
+      service: app-service
+      tls:
+        certResolver: stepca
+
+  services:
+    app-service:
+      loadBalancer:
+        servers:
+          - url: "http://app:8080"
+```
+
+### 3. コンテナを起動する
+
+```bash
+docker compose -f app/compose.yml up -d
+```
+
+LAN の DNS で `app.local` がサーバーの IP（ポート 443）へ解決できる状態であれば、`https://app.local` でアクセスでき、証明書は `step-ca` から自動で発行・更新されます。
+
+> LAN の DNS がない環境や、検証用にホスト側ポートを 443 以外に変更している場合は、`infra/compose.yml` の `traefik.networks.ca-internal.aliases` にホスト名を追加してください。

@@ -36,11 +36,8 @@ services:
       - step-ca-data:/etc/step-ca:ro
       - traefik-acme:/etc/traefik/acme
     networks:
-      proxy: {}
-      ca-internal:
-        aliases:
-          - registry.local
-          - miniserve.local
+      - proxy
+      - ca-internal
 
   ca-server:
     image: nginx:alpine
@@ -64,7 +61,6 @@ networks:
     driver: bridge
   ca-internal:
     driver: bridge
-    internal: true
 
 volumes:
   step-ca-data:
