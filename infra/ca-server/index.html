@@ -1,14 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="utf-8">
   <title>Internal CA</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    pre { background: #f4f4f4; padding: 0.75rem 1rem; overflow-x: auto; border-radius: 4px; }
+    code { font-family: monospace; }
+  </style>
 </head>
 <body>
   <h1>Internal CA</h1>
+
+  <h2>ファイル</h2>
   <ul>
     <li><a href="/ca.crt">ca.crt</a></li>
     <li><a href="/install-ca.sh">install-ca.sh</a></li>
   </ul>
+
+  <h2>Linux へのインストール</h2>
+  <p><code>ca.local</code> が名前解決できる場合:</p>
+  <pre><code>curl -fsSL http://ca.local/install-ca.sh | sh</code></pre>
+
+  <p>IP アドレスや別ホスト名で取得する場合:</p>
+  <pre><code>curl -fsSL http://&lt;SERVER_IP&gt;/install-ca.sh | CA_URL=http://&lt;SERVER_IP&gt;/ca.crt sh</code></pre>
 </body>
 </html>
