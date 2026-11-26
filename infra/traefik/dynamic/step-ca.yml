@@ -1,0 +1,15 @@
+tcp:
+  routers:
+    step-ca:
+      rule: "HostSNI(`ca.local`)"
+      entryPoints:
+        - websecure
+      service: step-ca-service
+      tls:
+        passthrough: true
+
+  services:
+    step-ca-service:
+      loadBalancer:
+        servers:
+          - address: "step-ca:9000"

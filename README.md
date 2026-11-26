@@ -147,3 +147,59 @@ docker compose -f app/compose.yml up -d
 LAN の DNS で `app.local` がサーバーの IP（ポート 443）へ解決できる状態であれば、`https://app.local` でアクセスでき、証明書は `step-ca` から自動で発行・更新されます。
 
 > LAN の DNS がない環境や、検証用にホスト側ポートを 443 以外に変更している場合は、`infra/compose.yml` の `traefik.networks.ca-internal.aliases` にホスト名を追加してください。
+
+## 他のサーバーの Traefik から同じ `step-ca` を利用する
+
+Traefik の `:443` で ``HostSNI(`ca.local`)`` を `step-ca:9000` へ TCP Passthrough しているため、LAN 内の別サーバーで動く Traefik からも同じ Root CA を利用して証明書を自動発行できます。
+
+### 前提条件
+
+- LAN の DNS で以下が相互に名前解決でき、ポート `443` へ到達できること
+  - `ca.local` → CA サーバー（本構成を動かすサーバー）の IP
+  - 別サーバーのサービスドメイン（例: `app-b.local`）→ 別サーバーの IP
+- すでに旧設定（`ca.local` なし）で初期化済みの `step-ca-data` ボリュームを使っている場合は、`step-ca` の `config/ca.json` の `dnsNames` に `ca.local` を追加して再起動するか、ボリュームを再作成して初期化する
+
+### 1. 別サーバーで Root CA 証明書を取得する
+
+初回のみ、HTTP 経由で `ca.crt` を取得して別サーバーのローカルへ保存します。
+
+```bash
+curl -fsSL http://ca.local/ca.crt -o ./certs/root_ca.crt
+```
+
+### 2. 別サーバーの Traefik に `LEGO_CA_CERTIFICATES` と `caServer` を設定する
+
+`compose.yml`:
+
+```yaml
+services:
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    environment:
+      LEGO_CA_CERTIFICATES: /etc/traefik/step-ca/root_ca.crt
+    ports:
+      - "443:443"
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./certs/root_ca.crt:/etc/traefik/step-ca/root_ca.crt:ro
+      - traefik-acme:/etc/traefik/acme
+```
+
+`traefik.yml`:
+
+```yaml
+entryPoints:
+  websecure:
+    address: ":443"
+
+certificatesResolvers:
+  stepca:
+    acme:
+      caServer: "https://ca.local/acme/acme/directory"
+      storage: "/etc/traefik/acme/acme.json"
+      tlsChallenge: {}
+```
+
+あとは別サーバー側の各ルーターに `tls: { certResolver: stepca }` を指定すれば、CA サーバーの `step-ca` と同じ Root CA で署名された証明書が自動発行・自動更新されます。

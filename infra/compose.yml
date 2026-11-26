@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       DOCKER_STEPCA_INIT_NAME: "Internal Root CA"
-      DOCKER_STEPCA_INIT_DNS_NAMES: "step-ca,localhost"
+      DOCKER_STEPCA_INIT_DNS_NAMES: "step-ca,localhost,ca.local"
       DOCKER_STEPCA_INIT_ACME: "true"
     volumes:
       - step-ca-data:/home/step
