@@ -1,0 +1,44 @@
+# Nextcloud に導入するアプリ一覧とバージョン設定
+# version: "latest"（対象 Nextcloud バージョン互換の最新）または具体的なバージョン（例: "24.0.8"）
+# enabled: true のアプリは初回インストール時に自動で有効化されます
+
+apps:
+  # コミュニケーション・スケジュール
+  - id: spreed
+    version: latest
+    enabled: true
+  - id: calendar
+    version: latest
+    enabled: true
+  - id: contacts
+    version: latest
+    enabled: true
+  - id: tasks
+    version: latest
+    enabled: true
+  - id: deck
+    version: latest
+    enabled: true
+  - id: forms
+    version: latest
+    enabled: true
+
+  # メモ・ナレッジ・共有・図表
+  - id: collectives
+    version: latest
+    enabled: true
+  - id: notes
+    version: latest
+    enabled: true
+  - id: groupfolders
+    version: latest
+    enabled: true
+  - id: drawio
+    version: latest
+    enabled: true
+
+# イメージ同梱済みの標準アプリのうち、追加で有効化したいもの（ダウンロード不要）
+builtin_enable:
+  - admin_audit
+  # - files_external
+  # - user_ldap

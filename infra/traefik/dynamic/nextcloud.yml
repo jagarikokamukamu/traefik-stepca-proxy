@@ -1,0 +1,24 @@
+http:
+  routers:
+    nextcloud:
+      rule: "Host(`nextcloud.local`)"
+      entryPoints:
+        - websecure
+      middlewares:
+        - nextcloud-dav
+      service: nextcloud-service
+      tls:
+        certResolver: stepca
+
+  middlewares:
+    nextcloud-dav:
+      redirectRegex:
+        permanent: true
+        regex: "^https://(.*)/.well-known/(card|cal)dav"
+        replacement: "https://${1}/remote.php/dav/"
+
+  services:
+    nextcloud-service:
+      loadBalancer:
+        servers:
+          - url: "http://nextcloud:80"

@@ -1,6 +1,7 @@
 # Environment files
 .env
 .env.*
+!.env.example
 
 # Logs
 *.log
@@ -10,3 +11,6 @@
 Thumbs.db
 .vscode/
 .idea/
+
+# Nextcloud offline app archives
+nextcloud/apps/*.tar.gz

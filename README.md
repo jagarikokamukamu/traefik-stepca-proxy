@@ -14,12 +14,14 @@ Traefik v3 と Smallstep `step-ca`（ACME）による、内部向け HTTPS リ�
 
 ### サービスの追加例
 
-このリポジトリには、基盤へサービスを追加する例として以下の 2 つを含めています。不要であれば起動せずにそのままにしておくか削除できます。
+このリポジトリには、基盤へサービスを追加する構成として以下を含めています。不要であれば起動せずにそのままにしておくか削除できます。
 
-| ディレクトリ | ホスト名                  | 内容                                                  |
-| ------------ | ------------------------- | ----------------------------------------------------- |
-| `registry/`  | `https://registry.local`  | コンテナレジストリ（`registry:2`）の追加例            |
-| `miniserve/` | `https://miniserve.local` | 静的ファイルサーバー（`svenstaro/miniserve`）の追加例 |
+| ディレクトリ | ホスト名                  | 内容                                                                 |
+| ------------ | ------------------------- | -------------------------------------------------------------------- |
+| `registry/`  | `https://registry.local`  | コンテナレジストリ（`registry:2`）の追加例                           |
+| `miniserve/` | `https://miniserve.local` | 静的ファイルサーバー（`svenstaro/miniserve`）の追加例                |
+| `garage/`    | `https://s3.local`        | S3 互換オブジェクトストレージ（`dxflrs/garage`、本番は NAS 想定）    |
+| `nextcloud/` | `https://nextcloud.local` | Nextcloud + Talk（チャット・通話）構成（プライマリストレージに Garage） |
 
 ## 起動・停止
 
@@ -32,11 +34,19 @@ docker compose -f infra/compose.yml up -d
 # サービスの起動（追加例を使う場合）
 docker compose -f registry/compose.yml up -d
 docker compose -f miniserve/compose.yml up -d
+
+# Garage + Nextcloud を使う場合（詳細は各ディレクトリの README.md を参照）
+docker compose -f garage/compose.yml up -d
+sh garage/init-garage.sh
+# nextcloud/.env を作成・編集してから起動
+docker compose -f nextcloud/compose.yml up -d
 ```
 
 停止する場合は、先に各サービスを止めてから基盤を停止します。
 
 ```bash
+docker compose -f nextcloud/compose.yml down
+docker compose -f garage/compose.yml down
 docker compose -f miniserve/compose.yml down
 docker compose -f registry/compose.yml down
 docker compose -f infra/compose.yml down

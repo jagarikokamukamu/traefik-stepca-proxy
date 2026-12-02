@@ -1,0 +1,26 @@
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+# 本番環境では `openssl rand -hex 32` で生成した値に変更してください
+rpc_secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.local"
+
+[s3_web]
+bind_addr = "[::]:3902"
+root_domain = ".web.local"
+index = "index.html"
+
+[admin]
+api_bind_addr = "[::]:3903"
+# 本番環境では `openssl rand -base64 32` で生成した値に変更してください
+admin_token = "change-me-admin-token"
+metrics_token = "change-me-metrics-token"

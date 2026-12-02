@@ -1,0 +1,17 @@
+http:
+  routers:
+    garage:
+      rule: "Host(`s3.local`)"
+      entryPoints:
+        - websecure
+      service: garage-service
+      tls:
+        certResolver: stepca
+
+  services:
+    garage-service:
+      loadBalancer:
+        servers:
+          # 本番環境で Garage を NAS で動かす場合は NAS の IP/ポート（例: http://192.168.1.50:3900）に変更するか、
+          # Nextcloud 側から直接 NAS の URL を指定してください
+          - url: "http://garage:3900"

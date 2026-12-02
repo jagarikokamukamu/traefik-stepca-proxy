@@ -1,0 +1,104 @@
+services:
+  nextcloud-db:
+    image: postgres:16-alpine
+    container_name: nextcloud-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nextcloud}
+      POSTGRES_USER: ${POSTGRES_USER:-nextcloud}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - nextcloud-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nextcloud} -d ${POSTGRES_DB:-nextcloud}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - nextcloud-internal
+
+  nextcloud-redis:
+    image: redis:7-alpine
+    container_name: nextcloud-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - nextcloud-internal
+
+  nextcloud:
+    image: nextcloud-custom:stable-apache
+    build: .
+    container_name: nextcloud
+    restart: unless-stopped
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+      nextcloud-redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: nextcloud-db
+      POSTGRES_DB: ${POSTGRES_DB:-nextcloud}
+      POSTGRES_USER: ${POSTGRES_USER:-nextcloud}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      REDIS_HOST: nextcloud-redis
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?NEXTCLOUD_ADMIN_PASSWORD is required}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS:-nextcloud.local}
+      OVERWRITEPROTOCOL: https
+      OVERWRITEHOST: ${OVERWRITEHOST:-nextcloud.local}
+      TRUSTED_PROXIES: 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+      OBJECTSTORE_S3_BUCKET: ${S3_BUCKET:-nextcloud}
+      OBJECTSTORE_S3_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+      OBJECTSTORE_S3_SECRET: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
+      OBJECTSTORE_S3_HOST: ${S3_HOSTNAME:-garage}
+      OBJECTSTORE_S3_PORT: ${S3_PORT:-3900}
+      OBJECTSTORE_S3_SSL: ${S3_USE_SSL:-false}
+      OBJECTSTORE_S3_REGION: ${S3_REGION:-garage}
+      OBJECTSTORE_S3_USEPATH_STYLE: ${S3_USE_PATH_STYLE:-true}
+      OBJECTSTORE_S3_AUTOCREATE: "false"
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-512M}
+      PHP_UPLOAD_LIMIT: ${PHP_UPLOAD_LIMIT:-10G}
+      TRUST_CA_URL: ${TRUST_CA_URL:-http://ca-server/ca.crt}
+      OFFLINE_MODE: ${OFFLINE_MODE:-false}
+    volumes:
+      - nextcloud-html:/var/www/html
+      - ./apps.yml:/etc/nextcloud/apps.yml:ro
+      - ./hooks/install-ca.sh:/docker-entrypoint-hooks.d/pre-installation/10-install-ca.sh:ro
+      - ./hooks/install-ca.sh:/docker-entrypoint-hooks.d/before-starting/10-install-ca.sh:ro
+      - ./hooks/before-starting/15-sync-custom-apps.sh:/docker-entrypoint-hooks.d/before-starting/15-sync-custom-apps.sh:ro
+      - ./hooks/before-starting/20-configure-offline.sh:/docker-entrypoint-hooks.d/before-starting/20-configure-offline.sh:ro
+      - ./hooks/post-installation/10-setup-talk.sh:/docker-entrypoint-hooks.d/post-installation/10-setup-talk.sh:ro
+    networks:
+      - proxy
+      - nextcloud-internal
+
+  nextcloud-cron:
+    image: nextcloud-custom:stable-apache
+    build: .
+    container_name: nextcloud-cron
+    restart: unless-stopped
+    depends_on:
+      - nextcloud
+    entrypoint: ["/bin/sh", "-c", "sh /usr/local/bin/install-ca.sh && exec /cron.sh"]
+    environment:
+      TRUST_CA_URL: ${TRUST_CA_URL:-http://ca-server/ca.crt}
+    volumes:
+      - nextcloud-html:/var/www/html
+      - ./hooks/install-ca.sh:/usr/local/bin/install-ca.sh:ro
+    networks:
+      - proxy
+      - nextcloud-internal
+
+networks:
+  proxy:
+    external: true
+  nextcloud-internal:
+    driver: bridge
+
+volumes:
+  nextcloud-db:
+  nextcloud-html:
