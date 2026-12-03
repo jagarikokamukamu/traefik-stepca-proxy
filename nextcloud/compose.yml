@@ -62,13 +62,10 @@ services:
       OBJECTSTORE_S3_AUTOCREATE: "false"
       PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-512M}
       PHP_UPLOAD_LIMIT: ${PHP_UPLOAD_LIMIT:-10G}
-      TRUST_CA_URL: ${TRUST_CA_URL:-http://ca-server/ca.crt}
       OFFLINE_MODE: ${OFFLINE_MODE:-false}
     volumes:
       - nextcloud-html:/var/www/html
       - ./apps.yml:/etc/nextcloud/apps.yml:ro
-      - ./hooks/install-ca.sh:/docker-entrypoint-hooks.d/pre-installation/10-install-ca.sh:ro
-      - ./hooks/install-ca.sh:/docker-entrypoint-hooks.d/before-starting/10-install-ca.sh:ro
       - ./hooks/before-starting/15-sync-custom-apps.sh:/docker-entrypoint-hooks.d/before-starting/15-sync-custom-apps.sh:ro
       - ./hooks/before-starting/20-configure-offline.sh:/docker-entrypoint-hooks.d/before-starting/20-configure-offline.sh:ro
       - ./hooks/post-installation/10-setup-talk.sh:/docker-entrypoint-hooks.d/post-installation/10-setup-talk.sh:ro
@@ -83,12 +80,9 @@ services:
     restart: unless-stopped
     depends_on:
       - nextcloud
-    entrypoint: ["/bin/sh", "-c", "sh /usr/local/bin/install-ca.sh && exec /cron.sh"]
-    environment:
-      TRUST_CA_URL: ${TRUST_CA_URL:-http://ca-server/ca.crt}
+    entrypoint: /cron.sh
     volumes:
       - nextcloud-html:/var/www/html
-      - ./hooks/install-ca.sh:/usr/local/bin/install-ca.sh:ro
     networks:
       - proxy
       - nextcloud-internal

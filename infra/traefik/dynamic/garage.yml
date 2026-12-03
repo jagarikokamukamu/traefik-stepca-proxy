@@ -8,6 +8,12 @@ http:
       tls:
         certResolver: stepca
 
+    garage-http:
+      rule: "Host(`s3.local`)"
+      entryPoints:
+        - web
+      service: garage-service
+
   services:
     garage-service:
       loadBalancer:

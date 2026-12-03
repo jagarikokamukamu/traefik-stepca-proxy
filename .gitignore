@@ -14,3 +14,6 @@ Thumbs.db
 
 # Nextcloud offline app archives
 nextcloud/apps/*.tar.gz
+
+# Nextcloud custom CA certificates
+nextcloud/certs/*.crt

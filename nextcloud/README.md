@@ -129,10 +129,14 @@ S3_USE_SSL=false
 S3_HOSTNAME=s3.local
 S3_PORT=443
 S3_USE_SSL=true
-TRUST_CA_URL=http://ca-server/ca.crt
 ```
 
-`TRUST_CA_URL` を設定しておくと、コンテナ起動時に内部ルート CA 証明書が自動インポートされます（LAN 内の別サーバーから取得する場合は `http://ca.local/ca.crt` 等を指定してください）。
+内部ルート CA 証明書（`step-ca`）で署名された HTTPS エンドポイントに接続する場合は、ビルド前に `nextcloud/certs/` へ証明書（`*.crt`）を配置してビルドします（`Dockerfile` がビルド時に `/usr/local/share/ca-certificates/` へ登録します）。
+
+```bash
+curl -fsSL http://ca.local/ca.crt -o nextcloud/certs/ca.crt
+docker compose -f nextcloud/compose.yml up -d --build
+```
 
 > 既にローカルの Garage で初期化済みの環境を後から NAS へ切り替える場合は、事前に既存の S3 バケット内容を NAS 側のバケットへ同期し、`/var/www/html/config/config.php` 内の `objectstore` 設定も更新してください。
 
